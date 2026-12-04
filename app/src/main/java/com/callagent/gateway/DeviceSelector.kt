@@ -33,6 +33,7 @@ object DeviceSelector {
         MSM8930,
         EXYNOS9820,
         ATOLL_GRAM,
+        MSM8953_MIDO,
         GENERIC_QUALCOMM,
         GENERIC_EXYNOS,
         GENERIC,
@@ -80,6 +81,10 @@ object DeviceSelector {
             // Samsung Galaxy S10e Exynos (Exynos 9820)
             board.contains("exynos9820") || hw.contains("exynos") && model.contains("sm-g970") ->
                 Selection(ProfileId.EXYNOS9820, "board=$board model=${id.model}")
+
+            // Xiaomi Redmi Note 4 (mido / msm8953 / SDM625) — diagnostic-only until RX/TX qualified
+            board == "msm8953" && device == "mido" && model == "redmi note 4" ->
+                Selection(ProfileId.MSM8953_MIDO, "board=msm8953 device=mido model=Redmi Note 4")
 
             // Generic Qualcomm — unverified incall_music path; legacy behavior.
             hw.contains("qcom") || hw.contains("qualcomm") ->

@@ -167,4 +167,97 @@ class DeviceSelectorTest {
         assertTrue("exact profile evidence must record verified injection", cap.injectionVerified)
         assertFalse("must not claim destructive mixer writes are allowed", cap.mixerWritesAllowed)
     }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // mido (Redmi Note 4 / msm8953) diagnostic-only profile tests
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private val midoIdentity = DeviceSelector.Identity(
+        hardware = "qcom",
+        board = "msm8953",
+        model = "Redmi Note 4",
+        device = "mido",
+        apiLevel = 35,
+        fingerprint = "xiaomi/mido/mido:7.0/NRD90M/V11.0.2.0.NCFMIXM:user/release-keys",
+        vendorFingerprint = "xiaomi/mido/mido:7.0/NRD90M/V11.0.2.0.NCFMIXM:user/release-keys",
+    )
+
+    @Test
+    fun selectsMsm8953MidoForMidoDevice() {
+        val sel = DeviceSelector.select(midoIdentity)
+        assertEquals(DeviceSelector.ProfileId.MSM8953_MIDO, sel.profileId)
+        assertNotNull(sel.evidence)
+        assertTrue("evidence must mention board=msm8953", sel.evidence!!.contains("msm8953"))
+        assertTrue("evidence must mention device=mido", sel.evidence.contains("mido"))
+    }
+
+    @Test
+    fun midoWinsOverGenericQualcomm() {
+        // hw=qcom alone would route to GENERIC_QUALCOMM.  mido must take precedence.
+        val sel = DeviceSelector.select(midoIdentity)
+        assertFalse(
+            "msm8953/mido must NOT fall through to GENERIC_QUALCOMM",
+            sel.profileId == DeviceSelector.ProfileId.GENERIC_QUALCOMM
+        )
+    }
+
+    @Test
+    fun midoRequiresExactBoardDeviceModel() {
+        val variants = listOf(
+            midoIdentity.copy(board = "msm8953-pro"),
+            midoIdentity.copy(device = "mido_global"),
+            midoIdentity.copy(model = "Redmi Note 4X"),
+            midoIdentity.copy(board = "msm8996"),
+        )
+        variants.forEach { identity ->
+            assertFalse(
+                "variant $identity must NOT select MSM8953_MIDO",
+                DeviceSelector.select(identity).profileId == DeviceSelector.ProfileId.MSM8953_MIDO
+            )
+        }
+    }
+
+    @Test
+    fun midoEmitsNoDestructiveMixerSetup() {
+        val p = DeviceProfile.msm8953Mido()
+        assertTrue("Phase-0 mido must not write mixer controls on setup", p.mixerSetupCmd.isEmpty())
+    }
+
+    @Test
+    fun midoEmitsNoDestructiveMixerRestore() {
+        val p = DeviceProfile.msm8953Mido()
+        assertTrue("Phase-0 mido must not write mixer controls on restore", p.mixerRestoreCmd.isEmpty())
+    }
+
+    @Test
+    fun midoEmitsNoIncallMusicMixerCommand() {
+        val p = DeviceProfile.msm8953Mido()
+        assertTrue("Phase-0 mido must not write the Incall_Music mixer blindly", p.mixerIncallMusicCmd.isEmpty())
+    }
+
+    @Test
+    fun midoSetsNoUnverifiedHalParameter() {
+        val p = DeviceProfile.msm8953Mido()
+        assertTrue("Phase-0 mido must not set an unverified HAL param", p.incallMusicParam.isEmpty())
+    }
+
+    @Test
+    fun midoExposesReadonlyDiagGrep() {
+        val p = DeviceProfile.msm8953Mido()
+        assertTrue("diag grep must read tinymix", p.mixerDiagGrep.contains("tinymix"))
+        assertFalse(
+            "diag grep must not contain value-assignment writes",
+            p.mixerDiagGrep.contains("' 1")
+        )
+    }
+
+    @Test
+    fun midoExposesCapabilityMetadata() {
+        val p = DeviceProfile.msm8953Mido()
+        val cap = p.capabilities
+        assertNotNull(cap)
+        assertTrue("profile must advertise its platform", cap.platform.contains("msm8953"))
+        assertFalse("mido injection must NOT be marked verified yet", cap.injectionVerified)
+        assertFalse("mido must NOT claim destructive mixer writes are allowed", cap.mixerWritesAllowed)
+    }
 }

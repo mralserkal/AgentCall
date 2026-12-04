@@ -142,6 +142,7 @@ data class DeviceProfile(
                 DeviceSelector.ProfileId.ATOLL_GRAM -> atollGram()
                 DeviceSelector.ProfileId.MSM8930 -> msm8930()
                 DeviceSelector.ProfileId.EXYNOS9820 -> exynos9820()
+                DeviceSelector.ProfileId.MSM8953_MIDO -> msm8953Mido()
                 DeviceSelector.ProfileId.GENERIC_QUALCOMM -> genericQualcomm()
                 DeviceSelector.ProfileId.GENERIC_EXYNOS -> genericExynos()
                 DeviceSelector.ProfileId.GENERIC -> generic()
@@ -468,6 +469,52 @@ data class DeviceProfile(
                 incallMusicUplinkExposed = true,
                 voiceRxExposed = true,
                 injectionVerified = true,
+                mixerWritesAllowed = false,
+            ),
+        )
+
+        /**
+         * Xiaomi Redmi Note 4 — Qualcomm msm8953 / WCD9330 codec, Android 15 (API 35).
+         *
+         * Phase-0 diagnostic-only profile.  The device's audio policy and mixer
+         * controls are NOT yet verified for injection.  This profile is
+         * deliberately inert: no mixer writes, no unverified HAL parameter,
+         * no claim that VOICE_DOWNLINK returns real audio.  It exposes the
+         * known capability metadata + a read-only diagnostic grep so a human
+         * can qualify the device before any destructive command is enabled.
+         */
+        fun msm8953Mido() = DeviceProfile(
+            name = "Qualcomm msm8953 (Redmi Note 4 / mido)",
+            // Diagnostic-only path: no destructive mixer writes. Production retains
+            // these empty fields as explicit porting metadata and never executes
+            // mixer commands. Muting Voice Rx / forcing Incall_Music on by guess
+            // is explicitly forbidden until injection is verified.
+            mixerSetupCmd = "",
+            mixerRestoreCmd = "",
+            mixerIncallMusicCmd = "",
+            // Read-only diagnostics only: dump the voice/incall mixer state.
+            // No value arguments are passed to tinymix, so nothing is written.
+            mixerDiagGrep = "tinymix 2>&1 | grep -iE '(VoiceMMode|Incall_Music|RX_CDC_DMA|TX_CDC_DMA|MultiMedia[0-9]|DEC[1-4]|ADC[1-3]|MICBIAS|SLIMBUS|PRI_MI2S|SEC_MI2S|TERT_MI2S|QUAT_MI2S|QUIN_MI2S)'",
+            musicVolPercent = 20,
+            captureGain = 1,
+            playbackGain = 2,
+            noiseGateThreshold = 300,
+            echoGateThreshold = 300,
+            doubleTalkRatio = 1.5f,
+            requireSpeakerMode = true,
+            // Unverified on this firmware — empty param makes every
+            // AudioManager.setParameters() call site skip.  Do not set an
+            // unsupported HAL parameter blindly.
+            incallMusicParam = "",
+            voiceDownlinkWorks = true,
+            routeChangeDelayMs = 500,
+            appopsPropagationMs = 300,
+            capabilities = Capabilities(
+                platform = "msm8953",
+                codec = "WCD9330",
+                incallMusicUplinkExposed = false,
+                voiceRxExposed = false,
+                injectionVerified = false,
                 mixerWritesAllowed = false,
             ),
         )
