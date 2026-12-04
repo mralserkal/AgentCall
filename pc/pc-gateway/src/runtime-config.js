@@ -1,5 +1,29 @@
 import { isAbsolute } from 'node:path';
 
+// Device qualification profiles. Each profile maps the public ADB identity to a
+// qualification tier. Diagnostic-only profiles (mido) allow the phone to connect
+// and for status to be reported, but the gateway must not enable protected audio
+// or device evidence until the DEVICE_PORTING.md audio gates pass.
+export const DEVICE_PROFILES = Object.freeze({
+  gram: Object.freeze({
+    product: 'lineage_miatoll', device: 'gram', api: '35',
+    model: 'POCO M2 Pro', tier: 'audio-qualified',
+  }),
+  mido: Object.freeze({
+    product: 'mido', device: 'mido', api: '35',
+    model: 'Redmi Note 4', tier: 'diagnostic-only',
+  }),
+});
+
+export function expectedIdentityFor(profileName, fingerprint) {
+  const profile = DEVICE_PROFILES[profileName];
+  if (!profile) throw new Error(`unknown device profile: ${profileName}`);
+  return {
+    product: profile.product, device: profile.device, api: profile.api,
+    ...(fingerprint ? { fingerprint } : {}),
+  };
+}
+
 const SERIAL_RE = /^[A-Za-z0-9._-]{3,64}$/;
 const DEFAULT_RPC_SOCKET = '/run/agentcall/gatewayd.sock';
 const DEFAULT_RECORDING_ROOT = '/var/lib/agentcall/recordings';
@@ -150,11 +174,18 @@ export function configFromEnv(env = process.env) {
   }
 
   const serial = env.AGENTCALL_DEVICE_SERIAL;
-  if (serial !== undefined && (serial.startsWith('REPLACE_WITH_') || !SERIAL_RE.test(serial))) {
-    throw new Error('AGENTCALL_DEVICE_SERIAL has an invalid shape');
-  }
-  const fingerprint = env.AGENTCALL_DEVICE_FINGERPRINT;
-  if (fingerprint?.startsWith('REPLACE_WITH_')) throw new Error('AGENTCALL_DEVICE_FINGERPRINT placeholder is not allowed');
+    if (serial !== undefined && (serial.startsWith('REPLACE_WITH_') || !SERIAL_RE.test(serial))) {
+      throw new Error('AGENTCALL_DEVICE_SERIAL has an invalid shape');
+    }
+    const fingerprint = env.AGENTCALL_DEVICE_FINGERPRINT;
+    if (fingerprint?.startsWith('REPLACE_WITH_')) throw new Error('AGENTCALL_DEVICE_FINGERPRINT placeholder is not allowed');
+    // AGENTCALL_DEVICE_PROFILE selects the qualification tier: "gram" (audio-qualified)
+    // or "mido" (diagnostic-only, connects for status but never enables protected audio).
+    const profileName = env.AGENTCALL_DEVICE_PROFILE || 'gram';
+    if (!Object.hasOwn(DEVICE_PROFILES, profileName)) {
+      throw new Error(`AGENTCALL_DEVICE_PROFILE must be one of: ${Object.keys(DEVICE_PROFILES).join(', ')}`);
+    }
+    const expectedIdentity = expectedIdentityFor(profileName, fingerprint);
   const bootstrapFields = [
     'AGENTCALL_APK_VERSION_CODE', 'AGENTCALL_APK_SIGNING_CERT_SHA256',
     'AGENTCALL_ARTIFACT_MANIFEST_SHA256',
@@ -193,17 +224,16 @@ export function configFromEnv(env = process.env) {
     redactionSaltFile,
     ...(bootstrap ? { bootstrap } : {}),
     gateway: {
-      adbPath: env.AGENTCALL_ADB_PATH || 'adb',
-      adbHome: env.AGENTCALL_ADB_HOME || '/var/lib/agentcall/adb',
-      adbServerSocket: env.AGENTCALL_ADB_SERVER_SOCKET || 'tcp:127.0.0.1:15037',
-      hostPort,
-      phonePort,
-      expectedIdentity: {
-        product: 'lineage_miatoll', device: 'gram', api: '35',
-        ...(fingerprint ? { fingerprint } : {}),
-      },
-      policy: dialPolicy(env),
-    },
+          adbPath: env.AGENTCALL_ADB_PATH || 'adb',
+          adbHome: env.AGENTCALL_ADB_HOME || '/var/lib/agentcall/adb',
+          adbServerSocket: env.AGENTCALL_ADB_SERVER_SOCKET || 'tcp:127.0.0.1:15037',
+          hostPort,
+          phonePort,
+          expectedIdentity,
+          deviceProfile: profileName,
+          deviceTier: DEVICE_PROFILES[profileName].tier,
+          policy: dialPolicy(env),
+        },
     start: { ...(serial ? { serial } : {}), phoneHost: '127.0.0.1', phonePort },
   };
 }
