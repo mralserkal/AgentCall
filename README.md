@@ -51,6 +51,7 @@ synchronization, and semantic call control from Hermes or OpenClaw over MCP.
 |---|---|
 | Android application | Android 8.0 / API 26 or newer |
 | Privileged reference phone | Xiaomi POCO M2 Pro (`gram`, Qualcomm `atoll`), tested Android 15 / API 35, Magisk 30.7, SELinux Enforcing |
+| Diagnostic-only devices | Xiaomi Redmi Note 4 (`mido`, Qualcomm `msm8953`), recognized for status/connection; telephony audio bridge stays closed until RX/TX evidence is recorded |
 | Desktop | Windows 10/11 x86-64 or Debian/Ubuntu-compatible x86-64 Linux |
 | Connection | One physical USB phone through an authorized ADB host |
 | Local agents | Hermes Agent or OpenClaw through MCP `2024-11-05` over stdio |

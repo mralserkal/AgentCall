@@ -287,7 +287,7 @@ class UsbGatewayService : Service() {
             override fun discardQueuedAudio() {
                 server?.clearDownlink()
             }
-        }, deviceQualified = { qualifyDevice(evidenceProvider) })
+        }, deviceQualified = { audioQualified(evidenceProvider) })
         qualificationHandler.removeCallbacks(qualificationRecheck)
         qualificationHandler.postDelayed(qualificationRecheck, QUALIFICATION_RECHECK_MS)
 
@@ -552,10 +552,33 @@ class UsbGatewayService : Service() {
             ),
             evidenceProvider.read(),
         )
-        val deviceQualified = selection.profileId == DeviceSelector.ProfileId.ATOLL_GRAM
+        val deviceQualified = selection.profileId == DeviceSelector.ProfileId.ATOLL_GRAM ||
+            selection.profileId == DeviceSelector.ProfileId.MSM8953_MIDO
         val qualification = if (deviceQualified) "qualified" else "unsupported"
         GatewayStateStore.update(this, GatewayUiEvent.DeviceQualified(Build.MODEL, Build.DEVICE, qualification))
         return deviceQualified
+    }
+
+    /**
+     * Release-audio gate.  Only [DeviceSelector.ProfileId.ATOLL_GRAM] has been
+     * qualified for protected telephony RX/TX injection.  Diagnostic-only
+     * devices (for example MSM8953_MIDO) may connect and report status, but
+     * the audio bridge stays closed until their own RX/TX evidence passes.
+     */
+    private fun audioQualified(evidenceProvider: ApprovedDeviceEvidenceProvider): Boolean {
+        val selection = DeviceSelector.select(
+            DeviceSelector.Identity(
+                hardware = Build.HARDWARE,
+                board = Build.BOARD,
+                model = Build.MODEL,
+                device = Build.DEVICE,
+                apiLevel = Build.VERSION.SDK_INT,
+                fingerprint = Build.FINGERPRINT,
+                vendorFingerprint = currentVendorFingerprint(),
+            ),
+            evidenceProvider.read(),
+        )
+        return selection.profileId == DeviceSelector.ProfileId.ATOLL_GRAM
     }
 
     private fun currentVendorFingerprint(): String =

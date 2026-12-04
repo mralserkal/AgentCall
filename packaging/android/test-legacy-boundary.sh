@@ -45,9 +45,23 @@ grep -F 'val shouldRun = deviceQualified() &&' \
   printf 'Android privileged audio must fail closed for unsupported devices\n' >&2
   exit 1
 }
-grep -F 'deviceQualified = { qualifyDevice(evidenceProvider) }' \
+grep -F 'deviceQualified = { audioQualified(evidenceProvider) }' \
   "$source_root/usb/UsbGatewayService.kt" >/dev/null || {
-  printf 'Android device qualification must authorize the audio coordinator\n' >&2
+  printf 'Android device qualification must authorize the audio bridge\n' >&2
+  exit 1
+}
+
+# Fail-closed release-audio gate: only ATOLL_GRAM (fully-qualified reference
+# device) may open telephony RX/TX.  Diagnostic-only devices (mido etc.) may
+# connect for status but must not start the audio bridge.
+grep -F 'private fun audioQualified(evidenceProvider: ApprovedDeviceEvidenceProvider): Boolean' \
+  "$source_root/usb/UsbGatewayService.kt" >/dev/null || {
+  printf 'Android release-audio gate (audioQualified) is missing\n' >&2
+  exit 1
+}
+grep -F 'selection.profileId == DeviceSelector.ProfileId.ATOLL_GRAM' \
+  "$source_root/usb/UsbGatewayService.kt" >/dev/null || {
+  printf 'Release-audio gate must allow only ATOLL_GRAM\n' >&2
   exit 1
 }
 

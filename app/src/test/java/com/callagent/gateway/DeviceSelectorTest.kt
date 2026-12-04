@@ -187,8 +187,9 @@ class DeviceSelectorTest {
         val sel = DeviceSelector.select(midoIdentity)
         assertEquals(DeviceSelector.ProfileId.MSM8953_MIDO, sel.profileId)
         assertNotNull(sel.evidence)
-        assertTrue("evidence must mention board=msm8953", sel.evidence!!.contains("msm8953"))
-        assertTrue("evidence must mention device=mido", sel.evidence.contains("mido"))
+        val evidence = sel.evidence!!
+        assertTrue("evidence must mention board=msm8953", evidence.contains("msm8953"))
+        assertTrue("evidence must mention device=mido", evidence.contains("mido"))
     }
 
     @Test

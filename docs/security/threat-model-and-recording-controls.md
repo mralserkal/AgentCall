@@ -620,11 +620,7 @@ list — order matters.)
 - [x] privapp-permissions XML matches §7.2; broad permissions removed.
       `packaging/android/test-build-artifacts.sh` requires exactly the three
       proven signature grants and rejects any additional allowlist entry.
-- [x] Device capability fail-closed enforced. `DeviceSelector` qualifies only
-      `ATOLL_GRAM` for release audio; `UsbAudioBridgeCoordinator` requires that
-      qualification before opening Telephony RX/TX. Unit and source-boundary
-      tests prove unsupported devices never invoke `bridge.start()`, and no
-      runtime mixer-command executor remains.
+- [x] Device capability fail-closed enforced. `DeviceSelector` recognizes ATOLL_GRAM (fully-qualified reference device) and MSM8953_MIDO (diagnostic-only), and only `ATOLL_GRAM` is release-qualified for telephony audio. `UsbGatewayService.audioQualified()` gates `UsbAudioBridgeCoordinator` to `ATOLL_GRAM` alone; diagnostic devices may connect and report status but the audio bridge never starts. Unit and source-boundary tests prove unsupported devices never invoke `bridge.start()`, and no runtime mixer-command executor remains.
 - [x] `gatewayd` verifies enrolled device serial+fingerprint before forward;
       unknown device fails closed. Hardware config requires both values, and
       integration tests prove a mismatch creates no ADB forward, opens no device
